@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Passkeys</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 760px; margin: 30px auto; }
+    section { border: 1px solid #ccc; padding: 16px; margin-bottom: 16px; }
+    label { display: block; margin: 6px 0; }
+    input { width: 100%; padding: 8px; }
+    button { margin-top: 8px; padding: 8px 12px; }
+    #log { white-space: pre-line; background: #f7f7f7; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Passkey Flow</h1>
+  <label>Participant ID <input id="participantId" placeholder="p123"></label>
+  <label>Email <input id="email"></label>
+
+  <section>
+    <h3>Register Passkey</h3>
+    <button id="registerBtn">Start Registration</button>
+  </section>
+
+  <section>
+    <h3>Login with Passkey</h3>
+    <button id="loginBtn">Login</button>
+  </section>
+
+  <section>
+    <h3>Recovery</h3>
+    <button id="recoverBtn">Simulate Recovery</button>
+  </section>
+
+  <div id="log"></div>
+
+  <script type="module">
+    import { startRegistration, startAuthentication } from 'https://cdn.jsdelivr.net/npm/@simplewebauthn/browser/+esm';
+
+    const logEl = document.getElementById('log');
+    function log(msg) { logEl.textContent += msg + '\n'; }
+    const participantId = () => document.getElementById('participantId').value;
+    const email = () => document.getElementById('email').value;
+
+    document.getElementById('registerBtn').onclick = async () => {
+      const optionsRes = await fetch('/api/passkey/register/options', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email() })
+      });
+      const options = await optionsRes.json();
+      const startedAt = Date.now();
+      try {
+        const attestation = await startRegistration(options);
+        const completeRes = await fetch('/api/passkey/register/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email(),
+            attestation,
+            participantId: participantId(),
+            startedAt,
+            finishedAt: Date.now(),
+          })
+        });
+        log('Register: ' + (await completeRes.text()));
+      } catch (e) {
+        log('Registration failed: ' + e);
+      }
+    };
+
+    document.getElementById('loginBtn').onclick = async () => {
+      const optionsRes = await fetch('/api/passkey/login/options', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email() })
+      });
+      const options = await optionsRes.json();
+      const startedAt = Date.now();
+      try {
+        const assertion = await startAuthentication(options);
+        const completeRes = await fetch('/api/passkey/login/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email(),
+            assertion,
+            participantId: participantId(),
+            startedAt,
+            finishedAt: Date.now(),
+          })
+        });
+        log('Login: ' + (await completeRes.text()));
+      } catch (e) {
+        log('Authentication failed: ' + e);
+      }
+    };
+
+    document.getElementById('recoverBtn').onclick = async () => {
+      const startedAt = Date.now();
+      const res = await fetch('/api/passkey/recover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participantId: participantId(),
+          startedAt,
+          finishedAt: Date.now(),
+        })
+      });
+      log('Recover: ' + (await res.text()));
+    };
+  </script>
+</body>
+</html>

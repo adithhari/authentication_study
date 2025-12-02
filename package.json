@@ -1,0 +1,31 @@
+{
+  "name": "auth-study-demo",
+  "version": "1.0.0",
+  "main": "dist/server.js",
+  "license": "MIT",
+  "scripts": {
+    "dev": "ts-node src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "seed": "ts-node scripts/seed_users.ts",
+    "attack": "ts-node scripts/run_credential_stuffing.ts",
+    "export": "ts-node scripts/export_metrics.ts"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^10.0.0",
+    "@simplewebauthn/server": "^10.0.0",
+    "bcrypt": "^5.1.1",
+    "better-sqlite3": "^12.5.0",
+    "express": "^4.19.2",
+    "speakeasy": "^2.0.0"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.12.7",
+    "@types/speakeasy": "^2.0.10",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.3"
+  }
+}

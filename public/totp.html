@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Password + TOTP</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 30px auto; }
+    section { border: 1px solid #ccc; padding: 16px; margin-bottom: 16px; }
+    label { display: block; margin: 6px 0; }
+    input { width: 100%; padding: 8px; }
+    button { margin-top: 8px; padding: 8px 12px; }
+    #log { white-space: pre-line; background: #f7f7f7; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Password + TOTP</h1>
+  <label>Participant ID <input id="participantId" placeholder="p123"></label>
+
+  <section>
+    <h3>Register</h3>
+    <label>Email <input id="regEmail"></label>
+    <label>Password <input id="regPassword" type="password"></label>
+    <button onclick="register()">Register & Get OTP Secret</button>
+    <div id="otpUrl"></div>
+  </section>
+
+  <section>
+    <h3>Login</h3>
+    <label>Email <input id="loginEmail"></label>
+    <label>Password <input id="loginPassword" type="password"></label>
+    <label>TOTP Token <input id="loginToken"></label>
+    <button onclick="login()">Login</button>
+  </section>
+
+  <section>
+    <h3>Recover</h3>
+    <button onclick="recover()">Use Backup Code</button>
+  </section>
+
+  <div id="log"></div>
+
+  <script>
+    const logEl = document.getElementById('log');
+    function log(msg) { logEl.textContent += msg + '\n'; }
+
+    async function register() {
+      const startedAt = Date.now();
+      const res = await fetch('/api/totp/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('regEmail').value,
+          password: document.getElementById('regPassword').value,
+          participantId: document.getElementById('participantId').value,
+          startedAt,
+          finishedAt: Date.now(),
+        })
+      });
+      const data = await res.json();
+      document.getElementById('otpUrl').textContent = data.otpauthUrl ? `otpauth URL: ${data.otpauthUrl}` : 'Error fetching OTP URL';
+      // A QR code could be rendered here for convenience.
+      log('Register: ' + JSON.stringify(data));
+    }
+
+    async function login() {
+      const startedAt = Date.now();
+      const res = await fetch('/api/totp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('loginEmail').value,
+          password: document.getElementById('loginPassword').value,
+          token: document.getElementById('loginToken').value,
+          participantId: document.getElementById('participantId').value,
+          startedAt,
+          finishedAt: Date.now(),
+        })
+      });
+      log('Login: ' + (await res.text()));
+    }
+
+    async function recover() {
+      const startedAt = Date.now();
+      const res = await fetch('/api/totp/recover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participantId: document.getElementById('participantId').value,
+          startedAt,
+          finishedAt: Date.now(),
+        })
+      });
+      log('Recover: ' + (await res.text()));
+    }
+  </script>
+</body>
+</html>

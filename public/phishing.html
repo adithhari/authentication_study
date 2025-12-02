@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phishing Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 30px auto; }
+    label { display: block; margin: 6px 0; }
+    input { width: 100%; padding: 8px; }
+    button { margin-top: 8px; padding: 8px 12px; }
+    #log { white-space: pre-line; background: #f7f7f7; padding: 10px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Phishing Page (Simulated)</h1>
+  <p>This is a fake page trying to steal your credentials.</p>
+
+  <section>
+    <h3>Capture Password/TOTP</h3>
+    <label>Email <input id="email"></label>
+    <label>Password <input id="password" type="password"></label>
+    <button id="stealPwd">Submit stolen credentials</button>
+  </section>
+
+  <section>
+    <h3>Attempt Passkey on Wrong Origin</h3>
+    <button id="stealPasskey">Trigger fake passkey</button>
+  </section>
+
+  <div id="log"></div>
+
+  <script type="module">
+    import { startAuthentication } from 'https://cdn.jsdelivr.net/npm/@simplewebauthn/browser/+esm';
+
+    const logEl = document.getElementById('log');
+    const log = (m) => logEl.textContent += m + '\n';
+
+    document.getElementById('stealPwd').onclick = async () => {
+      const res = await fetch('/api/attack/phishing/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+        })
+      });
+      log('Phished password sent. Result: ' + (await res.text()));
+    };
+
+    document.getElementById('stealPasskey').onclick = async () => {
+      try {
+        const optionsRes = await fetch('/api/passkey/login/options', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('email').value })
+        });
+        const options = await optionsRes.json();
+        options.rpId = 'phishy.test'; // Force mismatch to emulate wrong origin.
+        await startAuthentication(options);
+        log('Unexpectedly succeeded (should not happen).');
+      } catch (e) {
+        await fetch('/api/attack/phishing/passkey', { method: 'POST' });
+        log('Passkey attempt failed as expected: ' + e);
+      }
+    };
+  </script>
+</body>
+</html>

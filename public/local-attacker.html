@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Local Attacker Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 760px; margin: 30px auto; }
+    #log { white-space: pre-line; background: #f7f7f7; padding: 10px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Local Attacker Prompt</h1>
+  <p>This page pretends to be a harmless site but quietly triggers a WebAuthn prompt in the background. Cancel it to stay safe.</p>
+  <label>Target email (must have a passkey) <input id="email" value="user1@example.com"></label>
+  <button id="trigger">Trigger stealth prompt</button>
+  <div id="log"></div>
+
+  <script type="module">
+    import { startAuthentication } from 'https://cdn.jsdelivr.net/npm/@simplewebauthn/browser/+esm';
+    const logEl = document.getElementById('log');
+    const log = (m) => logEl.textContent += m + '\n';
+
+    async function trigger() {
+      try {
+        const optionsRes = await fetch('/api/passkey/login/options', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('email').value })
+        });
+        const options = await optionsRes.json();
+        const assertion = await startAuthentication(options);
+        log('User approved an unexpected prompt.');
+        await fetch('/api/passkey/login/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            assertion,
+            participantId: 'local-attacker',
+            startedAt: Date.now(),
+            finishedAt: Date.now(),
+          })
+        });
+      } catch (e) {
+        log('User canceled or browser blocked: ' + e);
+      }
+    }
+
+    document.getElementById('trigger').onclick = trigger;
+    trigger(); // auto-run on load
+  </script>
+</body>
+</html>
